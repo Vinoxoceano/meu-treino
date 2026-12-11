@@ -368,7 +368,7 @@ async function renderWorkout(c){
     card.querySelectorAll('input,select').forEach(input=>{input.addEventListener('input',()=>saveDraft(card));input.addEventListener('change',()=>saveDraft(card))});
     const kg=card.querySelector('.kg');
     if(kg)kg.addEventListener('input',()=>{
-      if(Number(card.dataset.set)!==1)return;
+      if(Number(card.dataset.set)!==1||card.classList.contains('done'))return;
       const exEl=card.closest('.exercise');
       exEl.querySelectorAll('.setcard').forEach(other=>{
         if(other===card||other.classList.contains('done'))return;
