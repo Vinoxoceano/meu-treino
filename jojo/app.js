@@ -319,8 +319,23 @@ async function lastFor(ex,variant){
   const work=sets.slice(0,ex.working_sets);
   const weight=work[0]?.weight_kg??null;
   const weights=work.map(x=>x.weight_kg??'—');
-  const sameWeight=weights.every(w=>String(w)===String(weights[0]));
-  const result={text:`Último: ${sameWeight?weights[0]:weights.join(' / ')} kg · ${work.map(x=>x.reps).join(' / ')} reps`,weight,sessionId:latestSession,sets:work};
+  const sameWeight=weight!=null&&work.every(x=>x.weight_kg!=null&&Number(x.weight_kg)===Number(weight));
+  const complete=work.length>=ex.working_sets;
+  const valid=complete&&work.every(x=>x.technique_status==='normal');
+  const top=valid&&sameWeight&&work.every(x=>x.reps>=ex.rep_max);
+  const below=complete&&work.filter(x=>x.reps<ex.rep_min).length>=2;
+  const selected=(ex.workout_exercise_variants||[]).find(v=>v.id===variant);
+  const inc=Number(selected?.weight_increment_kg??state.settings.default_weight_increment_kg??2);
+  let signal='',suggestion='';
+  if(top){
+    const next=Number(weight)+(Number.isFinite(inc)&&inc>0?inc:2);
+    signal=' <span class="progress">· progressão disponível</span>';
+    suggestion='Próxima sessão: tente '+String(Number(next.toFixed(2))).replace('.',',')+' kg e volte para '+ex.rep_min+'–'+ex.rep_max+' repetições.';
+  }else if(below){
+    signal=' <span class="warning">· carga talvez alta</span>';
+    suggestion='Mantenha ou reduza a carga até voltar à faixa prescrita com boa execução.';
+  }
+  const result={text:`Último: ${sameWeight?weights[0]:weights.join(' / ')} kg · ${work.map(x=>x.reps).join(' / ')} reps${signal}`,weight,sessionId:latestSession,sets:work,top,below,suggestion};
   setCachedLast(ex.id,variant,result);
   return result;
 }
@@ -341,7 +356,7 @@ async function renderWorkout(c){
     pendingHistory.push({ex,variantId});
     h+=`<div class="exercise" data-ex="${ex.id}"><div class="exercise-head row between"><div><h3>${esc(ex.name)}</h3><div class="small muted">${ex.working_sets} × ${ex.rep_min===ex.rep_max?ex.rep_min:`${ex.rep_min}–${ex.rep_max}`} · descanso ${fmt(ex.rest_seconds)}${ex.variant_note?` · ${esc(ex.variant_note)}`:''}</div></div><div class="row"><span class="exercise-count tiny muted">0/${ex.working_sets}</span>${ex.is_secondary?'<span class="tag">secundário</span>':''}<button class="collapseExercise btn ghost" type="button">−</button></div></div><div style="margin:6px 0"><button type="button" class="btn ghost activateExercise" style="font-size:13px;padding:6px 10px">▷ Selecionar exercício</button></div><div class="exercise-body">`;
     if(vars.length)h+=`<div class="field"><label class="small muted">Variação</label><select class="variant">${vars.map(v=>`<option value="${v.id}" ${v.id===chosen?.id?'selected':''}>${esc(v.name)}</option>`).join('')}</select></div>`;
-    h+=`<div class="small muted last">${last.text}</div>`;
+    h+=`<div class="small muted last">${last.text}</div><div class="progress nextProgress${last.below?' warning':''}">${esc(last.suggestion||'')}</div>`;
     for(let i=1;i<=ex.working_sets;i++){
       h+=`<div class="setcard" data-set="${i}"><div class="setrow"><b>${i}ª</b><div class="field"><label class="small muted">kg</label><input class="kg" inputmode="decimal" value="${last.weight??''}"></div><div class="field"><label class="small muted">reps</label><input class="reps" inputmode="numeric"></div></div><div class="setactions row between"><label class="row small muted"><input class="poor" type="checkbox"> Execução comprometida</label><div class="row" style="gap:8px"><button class="btn secondary saveSet" type="button">Concluir série</button><button class="editSet" type="button" hidden aria-label="Editar série" title="Corrigir série" style="border:1px solid var(--border,#555);border-radius:8px;background:transparent;color:inherit;font-size:13px;padding:5px 9px;cursor:pointer">✎ Editar</button></div></div></div>`;
     }
@@ -384,6 +399,7 @@ async function renderWorkout(c){
       const selected=el.querySelector('.variant')?.value||null;
       if(selected!==variantId)continue;
       const lastEl=el.querySelector('.last');if(lastEl)lastEl.innerHTML=last.text;
+      const progressEl=el.querySelector('.nextProgress');if(progressEl){progressEl.textContent=last.suggestion||'';progressEl.classList.toggle('warning',!!last.below);}
       if(last.weight!=null)el.querySelectorAll('.setcard:not(.done) .kg').forEach(input=>{if(!input.value)input.value=last.weight});
     }
   }).catch(console.error);
@@ -491,7 +507,9 @@ async function updateVariant(el){
   const v=el.querySelector('.variant').value;
   state.variants[ex.id]=v;localStorage.setItem(variantKey(ex.id),v);
   const last=await lastFor(ex,v);
+  if(!el.isConnected||el.querySelector('.variant')?.value!==v)return;
   el.querySelector('.last').innerHTML=last.text;
+  const progressEl=el.querySelector('.nextProgress');if(progressEl){progressEl.textContent=last.suggestion||'';progressEl.classList.toggle('warning',!!last.below);}
   el.querySelectorAll('.kg').forEach(i=>i.value=last.weight??'');
 }
 
