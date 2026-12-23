@@ -3,7 +3,7 @@
 Este repositório tem duas aplicações PWA independentes. **Não modifique o app do Vini ao alterar o da Jojo, nem o contrário.** O frontend do Vini está na raiz; o da Jojo está em `jojo/`. Ambos são HTML/CSS/JavaScript estáticos e usam Supabase Auth/Postgres e Vercel. Não há instalação de dependências para servir os arquivos.
 
 - Vini: URL de produção https://meu-treino-jet.vercel.app, projeto Vercel `meu-treino`, raiz do repositório.
-- Jojo: projeto Vercel `treino-jojo`, raiz `jojo`. Identifique a URL de produção no painel Vercel.
+- Jojo: projeto Vercel `treino-jojo`, raiz `jojo`. URL de produção https://treino-jojo.vercel.app.
 - GitHub: https://github.com/Vinoxoceano/meu-treino (branch `main`).
 - Banco: mesmo projeto Supabase `moltssnwfnekeykqfraq`. Os usuários têm programas, históricos, configurações e notificações separados por Row Level Security. Nunca compartilhe chaves secretas, tokens ou senhas; a chave publishable do frontend é pública. Não desative RLS.
 - Programa Jojo: `Treino da Jojo`, vinculado ao usuário dela. Não habilite progressão automática/recomendação de carga no app Jojo. A primeira carga digitada replica-se às séries pendentes, editáveis individualmente. Não há RIR, medidas corporais ou supersets. O plano está no banco, não neste repositório público.
