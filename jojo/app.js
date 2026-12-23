@@ -784,17 +784,62 @@ function renderSettings(c){
     <button id="saveCfg" class="btn secondary" style="width:100%">Salvar</button>
   </div>
   <div class="card">
+    <h3>Som do descanso</h3>
+    <p class="small muted">Teste os mesmos três bipes do treino, sem registrar séries. Mantenha o app aberto; pode usar música e fones.</p>
+    <button id="testSound" class="btn secondary" style="width:100%">Testar 3 bipes em 10 s</button>
+    <div id="soundTestStatus" class="small muted" role="status" style="margin-top:8px"></div>
+  </div>
+  <div class="card">
     <h3>Notificação do descanso</h3>
-    <p class="small muted">O botão de teste envia uma notificação em 10 segundos. Ele serve só para conferir se celular e smartwatch estão recebendo normalmente.</p>
+    <p class="small muted">Este teste envia uma notificação do sistema para o celular e smartwatch. O som dessa notificação depende dos ajustes do aparelho; não são os três bipes do treino.</p>
     <div id="pushStatus" class="status">Verificando…</div>
     <button id="enablePush" class="btn" style="width:100%">Ativar notificações</button>
-    <button id="testPush" class="btn ghost" style="width:100%;margin-top:8px">Testar em 10 s</button>
+    <button id="testPush" class="btn ghost" style="width:100%;margin-top:8px">Testar notificação em 10 s</button>
   </div>`;
 
   document.getElementById('saveCfg').onclick=async()=>{
     const p={user_id:state.user.id,auto_rest:document.getElementById('auto').checked,sound_enabled:document.getElementById('sound').checked,vibration_enabled:document.getElementById('vib').checked};
     const {error}=await sb.from('workout_user_settings').upsert(p);
     if(error)alert(error.message);else{state.settings={...state.settings,...p};alert('Configurações salvas.')}
+  };
+
+  const testSound=document.getElementById('testSound');
+  const soundTestStatus=document.getElementById('soundTestStatus');
+  testSound.onclick=()=>{
+    if(!state.settings.sound_enabled){
+      soundTestStatus.textContent='Ative “Som ao finalizar” e salve os ajustes primeiro.';
+      return;
+    }
+    if(state.timer){
+      soundTestStatus.textContent='Aguarde terminar o descanso em andamento.';
+      return;
+    }
+    prepareAlertAudio();
+    testSound.disabled=true;
+    const end=Date.now()+10000;
+    const tick=()=>{
+      if(!testSound.isConnected||!state.user){
+        clearInterval(interval);
+        return;
+      }
+      const left=Math.max(0,Math.ceil((end-Date.now())/1000));
+      if(left>0){
+        testSound.textContent='3 bipes em '+left+' s';
+        return;
+      }
+      clearInterval(interval);
+      testSound.disabled=false;
+      testSound.textContent='Testar 3 bipes em 10 s';
+      if(!state.settings.sound_enabled||state.timer){
+        soundTestStatus.textContent='Teste cancelado: som desativado ou descanso em andamento.';
+        return;
+      }
+      beep();
+      soundTestStatus.textContent='Teste concluído. Se não ouviu os três bipes, confira o volume da mídia e a saída de áudio.';
+    };
+    soundTestStatus.textContent='Mantenha o aplicativo aberto até terminar a contagem.';
+    const interval=setInterval(tick,200);
+    tick();
   };
 
   const status=document.getElementById('pushStatus');
@@ -837,11 +882,11 @@ function renderSettings(c){
     test.disabled=true;test.textContent='Teste agendado…';
     try{
       await sendTestNotification();
-      status.textContent='Teste agendado para daqui a 10 segundos. Pode apagar a tela.';
-      setTimeout(()=>{test.disabled=false;test.textContent='Testar em 10 s'},12000);
+      status.textContent='Notificação agendada para daqui a 10 segundos. Pode apagar a tela. O som depende das configurações do celular.';
+      setTimeout(()=>{test.disabled=false;test.textContent='Testar notificação em 10 s'},12000);
     }catch(e){
       status.textContent=e?.message||'Não foi possível testar.';
-      test.disabled=false;test.textContent='Testar em 10 s';
+      test.disabled=false;test.textContent='Testar notificação em 10 s';
     }
   };
 }
