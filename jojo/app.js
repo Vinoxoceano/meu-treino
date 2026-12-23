@@ -697,14 +697,19 @@ function buildAlertAudio(){
 
 function prepareAlertAudio(){
   if(state.settings.sound_enabled===false)return;
-  const audio=buildAlertAudio();
-  if(!audio)return;
-  try{
-    audio.volume=0;
-    const p=audio.play();
-    if(p?.then)p.then(()=>{audio.pause();audio.currentTime=0;audio.volume=1}).catch(()=>{audio.volume=1});
-    else{audio.pause();audio.currentTime=0;audio.volume=1}
-  }catch{audio.volume=1}
+  // Apenas pré-carrega o WAV: uma reprodução silenciosa pode capturar
+  // o foco de áudio do Android e baixar a música durante todo o descanso.
+  buildAlertAudio();
+}
+
+function releaseAlertAudio(audio){
+  if(alertAudio!==audio)return;
+  const url=alertAudioUrl;
+  alertAudio=null;
+  alertAudioUrl=null;
+  try{audio.pause()}catch{}
+  try{audio.removeAttribute('src');audio.load()}catch{}
+  if(url){try{URL.revokeObjectURL(url)}catch{}}
 }
 
 function fallbackBeep(){
@@ -730,13 +735,20 @@ function beep(){
   if(!state.settings.sound_enabled)return;
   const audio=buildAlertAudio();
   if(!audio){fallbackBeep();return}
+  const onFailure=()=>{
+    if(alertAudio!==audio)return;
+    releaseAlertAudio(audio);
+    fallbackBeep();
+  };
   try{
+    // O foco de áudio só é solicitado no momento dos três bipes.
+    audio.onended=()=>releaseAlertAudio(audio);
     audio.pause();
     audio.currentTime=0;
     audio.volume=1;
     const p=audio.play();
-    if(p?.catch)p.catch(()=>fallbackBeep());
-  }catch{fallbackBeep()}
+    if(p?.catch)p.catch(onFailure);
+  }catch{onFailure()}
 }
 
 async function renderHistory(c){
